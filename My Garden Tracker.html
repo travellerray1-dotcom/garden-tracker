@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<!-- saved from url=(0057)file:///C:/Users/morto/Downloads/garden_tracker_sync.html -->
+<html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff">
+<title>My Garden Tracker</title>
+<script src="./My Garden Tracker_files/supabase-js@2"></script>
+<script src="./My Garden Tracker_files/chart.umd.min.js.download"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --green: #1D9E75; --green-light: #E1F5EE; --green-dark: #0F6E56;
+    --bg: #f8f8f6; --surface: #ffffff; --surface2: #f3f3f0;
+    --border: rgba(0,0,0,0.1); --border2: rgba(0,0,0,0.18);
+    --text: #1a1a18; --text2: #5f5e5a; --text3: #888780;
+    --radius: 12px; --radius-sm: 8px;
+    --red: #A32D2D; --red-light: #FCEBEB;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1a18; --surface: #252523; --surface2: #2e2e2c;
+      --border: rgba(255,255,255,0.1); --border2: rgba(255,255,255,0.18);
+      --text: #f0efe8; --text2: #b4b2a9; --text3: #888780;
+      --green-light: #04342C;
+    }
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); font-size: 16px; line-height: 1.5; min-height: 100vh; }
+  .app { max-width: 480px; margin: 0 auto; padding: 0 0 80px; }
+  .header { background: var(--surface); border-bottom: 0.5px solid var(--border); padding: 14px 16px; position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; }
+  .header h1 { font-size: 19px; font-weight: 600; color: var(--green-dark); }
+  .header-right { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text2); }
+  .sync-indicator { font-size: 12px; color: var(--text3); }
+  .view { padding: 16px; display: none; }
+  .view.active { display: block; }
+  button { font-family: inherit; font-size: 14px; font-weight: 500; padding: 9px 16px; border-radius: var(--radius-sm); border: 0.5px solid var(--border2); background: var(--surface); color: var(--text); cursor: pointer; transition: background 0.15s; display: inline-flex; align-items: center; gap: 6px; }
+  button:hover { background: var(--surface2); }
+  button:active { transform: scale(0.98); }
+  button.primary { background: var(--green); color: #fff; border-color: var(--green-dark); }
+  button.primary:hover { background: var(--green-dark); }
+  button.icon-btn { padding: 8px; border: none; background: none; color: var(--text2); }
+  button.full { width: 100%; justify-content: center; }
+  button.danger { color: var(--red); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  label.field-label { font-size: 13px; color: var(--text2); display: block; margin-bottom: 4px; }
+  input[type=text], input[type=email], input[type=password], input[type=number], input[type=date], select, textarea { width: 100%; font-family: inherit; font-size: 15px; padding: 10px 12px; border-radius: var(--radius-sm); border: 0.5px solid var(--border2); background: var(--surface); color: var(--text); outline: none; transition: border-color 0.15s; }
+  input:focus, select:focus, textarea:focus { border-color: var(--green); }
+  textarea { resize: vertical; }
+  .card { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 10px; }
+  .plant-item { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 10px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; transition: background 0.15s; }
+  .plant-item:hover { background: var(--surface2); }
+  .plant-item .name { font-size: 16px; font-weight: 500; color: var(--text); margin-bottom: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .badge { font-size: 12px; color: var(--text2); display: flex; align-items: center; gap: 4px; }
+  .badge.green { color: var(--green-dark); }
+  .detail-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .meta-cell { background: var(--surface2); border-radius: var(--radius-sm); padding: 10px 12px; font-size: 13px; }
+  .meta-cell .label { color: var(--text2); margin-bottom: 2px; }
+  .meta-cell .value { font-weight: 500; color: var(--text); }
+  .tabs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 16px; }
+  .tabs .tab-harvest { grid-column: 1 / -1; }
+  .tab-btn { justify-content: center; font-size: 13px; }
+  .tab-btn.active { background: var(--green-light); border-color: var(--green); color: var(--green-dark); }
+  .log-entry { background: var(--surface2); border-radius: var(--radius-sm); padding: 8px 12px; margin-bottom: 6px; font-size: 14px; }
+  .log-entry .entry-date { font-size: 11px; color: var(--text3); margin-bottom: 2px; }
+  .log-entry .entry-body { color: var(--text); }
+  .photo-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 12px; }
+  .photo-tile { border-radius: var(--radius-sm); overflow: hidden; border: 0.5px solid var(--border); background: var(--surface); }
+  .photo-tile img { width: 100%; height: 120px; object-fit: cover; display: block; }
+  .photo-tile .photo-meta { padding: 6px 8px; }
+  .photo-tile .photo-date { font-size: 11px; color: var(--text3); }
+  .photo-tile .photo-caption { font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .upload-area { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px; border: 1px dashed var(--border2); border-radius: var(--radius-sm); cursor: pointer; font-size: 14px; color: var(--text2); background: var(--surface); transition: background 0.15s; }
+  .upload-area:hover { background: var(--surface2); }
+  .chart-wrap { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius-sm); padding: 12px; margin-bottom: 12px; position: relative; height: 180px; }
+  .row { display: flex; gap: 8px; align-items: flex-end; }
+  .row .grow { flex: 1; }
+  .empty { text-align: center; padding: 3rem 1rem; color: var(--text2); font-size: 14px; }
+  .empty .icon { font-size: 48px; display: block; margin-bottom: 12px; }
+  .mt8 { margin-top: 8px; } .mt12 { margin-top: 12px; } .mb12 { margin-bottom: 12px; }
+  .field { margin-bottom: 12px; }
+  .back-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+  .back-row .title { font-size: 18px; font-weight: 600; color: var(--text); flex: 1; }
+  .section-label { font-size: 13px; font-weight: 500; color: var(--text2); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 8px; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 20px; border-radius: 20px; font-size: 14px; font-weight: 500; z-index: 999; opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap; }
+  .toast.show { opacity: 1; }
+  .auth-box { max-width: 340px; margin: 60px auto 0; }
+  .auth-box h2 { font-size: 22px; font-weight: 600; margin-bottom: 6px; color: var(--text); }
+  .auth-box p { font-size: 14px; color: var(--text2); margin-bottom: 24px; }
+  .auth-toggle { font-size: 14px; color: var(--text2); text-align: center; margin-top: 16px; }
+  .auth-toggle a { color: var(--green-dark); cursor: pointer; text-decoration: underline; }
+  .err { font-size: 13px; color: var(--red); margin-top: 8px; min-height: 18px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>🌱 My Garden Tracker</h1>
+    <div class="header-right">
+      <span class="sync-indicator" id="sync-status"></span>
+      <button class="icon-btn" id="logout-btn" onclick="logout()" style="display:none;font-size:13px;" title="Sign out">Sign out</button>
+    </div>
+  </div>
+
+  <!-- AUTH VIEW -->
+  <div id="view-auth" class="view active">
+    <div class="auth-box">
+      <h2 id="auth-title">Sign in</h2>
+      <p id="auth-sub">Sign in to sync your garden across all your devices.</p>
+      <div class="field"><label class="field-label">Email</label><input id="auth-email" type="email" placeholder="you@example.com" autocomplete="email"></div>
+      <div class="field"><label class="field-label">Password</label><input id="auth-password" type="password" placeholder="Password" autocomplete="current-password"></div>
+      <div class="err" id="auth-err"></div>
+      <button class="primary full mt12" id="auth-btn" onclick="handleAuth()">Sign in</button>
+      <div class="auth-toggle" id="auth-toggle">No account? <a onclick="toggleAuthMode()">Create one</a></div>
+    </div>
+  </div>
+
+  <!-- LIST VIEW -->
+  <div id="view-list" class="view">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <span style="font-size:15px;color:var(--text2);" id="plant-count">0 plants</span>
+      <button class="primary" onclick="showView(&#39;add&#39;)">+ Add plant</button>
+    </div>
+    <div id="plant-list"></div>
+    <div id="empty-state" class="empty">
+      <span class="icon">🥕</span>
+      No plants yet.<br>Tap "Add plant" to get started.
+    </div>
+  </div>
+
+  <!-- ADD VIEW -->
+  <div id="view-add" class="view">
+    <div class="back-row">
+      <button class="icon-btn" onclick="showView(&#39;list&#39;)" aria-label="Back">←</button>
+      <span class="title">Add plant</span>
+    </div>
+    <div class="field"><label class="field-label">Plant name &amp; variety</label><input id="f-name" type="text" placeholder="e.g. Tomato — Moneymaker"></div>
+    <div class="field"><label class="field-label">Propagation method</label>
+      <select id="f-prop">
+        <option>Seed (direct sown)</option><option>Seed (started indoors)</option>
+        <option>Plug / transplant</option><option>Cutting</option>
+        <option>Division</option><option>Bulb / tuber</option>
+      </select>
+    </div>
+    <div class="field"><label class="field-label">Date planted</label><input id="f-date" type="date"></div>
+    <div class="field"><label class="field-label">Initial notes (optional)</label><textarea id="f-notes" rows="3" placeholder="Any initial observations..."></textarea></div>
+    <button class="primary full mt12" onclick="addPlant()">✓ Save plant</button>
+  </div>
+
+  <!-- DETAIL VIEW -->
+  <div id="view-detail" class="view">
+    <div class="back-row">
+      <button class="icon-btn" onclick="showView(&#39;list&#39;)" aria-label="Back">←</button>
+      <span class="title" id="d-title"></span>
+      <button class="icon-btn danger" onclick="deletePlant()" aria-label="Delete">🗑</button>
+    </div>
+    <div class="detail-meta">
+      <div class="meta-cell"><div class="label">Planted</div><div class="value" id="d-date"></div></div>
+      <div class="meta-cell"><div class="label">Propagation</div><div class="value" id="d-prop"></div></div>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn" id="tab-btn-watering" onclick="showTab(&#39;watering&#39;)">💧 Water</button>
+      <button class="tab-btn" id="tab-btn-height" onclick="showTab(&#39;height&#39;)">📏 Height</button>
+      <button class="tab-btn" id="tab-btn-notes" onclick="showTab(&#39;notes&#39;)">📝 Notes</button>
+      <button class="tab-btn" id="tab-btn-photos" onclick="showTab(&#39;photos&#39;)">📷 Photos</button>
+      <button class="tab-btn tab-harvest" id="tab-btn-harvest" onclick="showTab(&#39;harvest&#39;)">🧺 Harvest</button>
+    </div>
+    <div id="panel-watering">
+      <button class="primary full mb12" onclick="logWatering()">💧 Log watering now</button>
+      <div id="watering-log"></div>
+    </div>
+    <div id="panel-height" style="display:none;">
+      <div class="row mb12">
+        <div class="grow"><label class="field-label">Height (cm)</label><input id="h-val" type="number" min="0" step="0.5" placeholder="e.g. 12.5"></div>
+        <div class="grow"><label class="field-label">Date</label><input id="h-date" type="date"></div>
+        <button class="primary" onclick="addHeight()" style="margin-bottom:0;">+</button>
+      </div>
+      <div class="chart-wrap" id="chart-wrap" style="display:none;"><canvas id="height-chart"></canvas></div>
+      <div id="height-log"></div>
+    </div>
+    <div id="panel-notes" style="display:none;">
+      <div class="row mb12">
+        <textarea id="new-note" rows="2" placeholder="Add observation..." class="grow"></textarea>
+        <button class="primary" onclick="addNote()" style="align-self:flex-end;">+</button>
+      </div>
+      <div id="notes-log"></div>
+    </div>
+    <div id="panel-photos" style="display:none;">
+      <div class="card mb12">
+        <div class="section-label">Add photo</div>
+        <div class="row mb12" style="align-items:flex-start;">
+          <div class="grow"><label class="field-label">Date</label><input id="p-date" type="date"></div>
+          <div style="flex:2;"><label class="field-label">Caption (optional)</label><input id="p-caption" type="text" placeholder="e.g. First true leaves"></div>
+        </div>
+        <label class="upload-area">
+          📷 Choose photo / take one
+          <input id="photo-input" type="file" accept="image/*" capture="environment" style="display:none;" onchange="handlePhoto(event)">
+        </label>
+        <div id="preview-wrap" style="display:none;margin-top:10px;position:relative;">
+          <img id="photo-preview" style="width:100%;border-radius:var(--radius-sm);max-height:220px;object-fit:cover;" alt="Preview">
+          <button class="icon-btn" onclick="clearPhoto()" style="position:absolute;top:6px;right:6px;background:var(--surface);border:0.5px solid var(--border2);border-radius:50%;width:28px;height:28px;padding:0;justify-content:center;">✕</button>
+        </div>
+        <button id="save-photo-btn" class="primary full mt12" onclick="savePhoto()" style="display:none;">✓ Save photo</button>
+      </div>
+      <div id="photos-grid" class="photo-grid"></div>
+      <div id="photos-empty" class="empty" style="padding:1.5rem;display:none;">No photos yet.</div>
+    </div>
+    <div id="panel-harvest" style="display:none;">
+      <div class="row mb12">
+        <input id="harvest-note" type="text" placeholder="e.g. 3 courgettes, ~400g" class="grow">
+        <button class="primary" onclick="addHarvest()">+</button>
+      </div>
+      <div id="harvest-log"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPABASE_URL = 'https://vaoyeuftdadpuynumdag.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_LeOB-_qkRacLDP-fgGfwYw_Rlcowu6Q';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let plants = [], currentId = null, activeTab = 'watering', pendingPhoto = null, chartInst = null;
+let authMode = 'signin', currentUser = null, saving = false;
+
+async function init() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) {
+    currentUser = session.user;
+    onSignedIn();
+  } else {
+    showView('auth');
+  }
+  sb.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_IN' && session) { currentUser = session.user; onSignedIn(); }
+    if (event === 'SIGNED_OUT') { currentUser = null; plants = []; showView('auth'); document.getElementById('logout-btn').style.display = 'none'; }
+  });
+}
+
+async function onSignedIn() {
+  document.getElementById('logout-btn').style.display = 'block';
+  await loadPlants();
+  showView('list');
+}
+
+function toggleAuthMode() {
+  authMode = authMode === 'signin' ? 'signup' : 'signin';
+  document.getElementById('auth-title').textContent = authMode === 'signin' ? 'Sign in' : 'Create account';
+  document.getElementById('auth-sub').textContent = authMode === 'signin' ? 'Sign in to sync your garden across all your devices.' : 'Create a free account to get started.';
+  document.getElementById('auth-btn').textContent = authMode === 'signin' ? 'Sign in' : 'Create account';
+  document.getElementById('auth-toggle').innerHTML = authMode === 'signin' ? 'No account? <a onclick="toggleAuthMode()">Create one</a>' : 'Already have an account? <a onclick="toggleAuthMode()">Sign in</a>';
+  document.getElementById('auth-err').textContent = '';
+}
+
+async function handleAuth() {
+  const email = document.getElementById('auth-email').value.trim();
+  const password = document.getElementById('auth-password').value;
+  const btn = document.getElementById('auth-btn');
+  const err = document.getElementById('auth-err');
+  if (!email || !password) { err.textContent = 'Please enter your email and password.'; return; }
+  btn.disabled = true;
+  btn.textContent = authMode === 'signin' ? 'Signing in...' : 'Creating account...';
+  err.textContent = '';
+  let result;
+  if (authMode === 'signin') {
+    result = await sb.auth.signInWithPassword({ email, password });
+  } else {
+    result = await sb.auth.signUp({ email, password });
+  }
+  btn.disabled = false;
+  btn.textContent = authMode === 'signin' ? 'Sign in' : 'Create account';
+  if (result.error) { err.textContent = result.error.message; return; }
+  if (authMode === 'signup' && result.data.user && !result.data.session) {
+    err.style.color = 'var(--green-dark)';
+    err.textContent = 'Check your email to confirm your account, then sign in.';
+    toggleAuthMode();
+  }
+}
+
+async function logout() {
+  await sb.auth.signOut();
+  toast('Signed out');
+}
+
+async function loadPlants() {
+  setSyncStatus('Syncing...');
+  const { data, error } = await sb.from('plants').select('*').order('updated_at', { ascending: false });
+  if (error) { setSyncStatus('Sync error'); toast('Could not load data: ' + error.message); return; }
+  plants = (data || []).map(row => ({ _id: row.id, ...row.data }));
+  setSyncStatus('Synced ✓');
+  renderList();
+}
+
+async function savePlant(plant) {
+  if (saving) return;
+  saving = true;
+  setSyncStatus('Saving...');
+  const { _id, ...data } = plant;
+  let error;
+  if (_id) {
+    ({ error } = await sb.from('plants').update({ data, updated_at: new Date().toISOString() }).eq('id', _id).eq('user_id', currentUser.id));
+  } else {
+    const { data: row, error: e } = await sb.from('plants').insert({ user_id: currentUser.id, data }).select().single();
+    error = e;
+    if (row) plant._id = row.id;
+  }
+  saving = false;
+  setSyncStatus(error ? 'Save error ✗' : 'Saved ✓');
+  if (error) toast('Save error: ' + error.message);
+}
+
+async function removePlant(plantId) {
+  const { error } = await sb.from('plants').delete().eq('id', plantId).eq('user_id', currentUser.id);
+  if (error) toast('Delete error: ' + error.message);
+  else setSyncStatus('Saved ✓');
+}
+
+function setSyncStatus(msg) { document.getElementById('sync-status').textContent = msg; }
+
+function showView(v) {
+  document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+  document.getElementById('view-' + v).classList.add('active');
+  window.scrollTo(0, 0);
+  if (v === 'detail' && currentId !== null) renderDetail();
+  if (v === 'list') renderList();
+}
+
+function showTab(t) {
+  activeTab = t;
+  ['watering','height','notes','photos','harvest'].forEach(x => {
+    document.getElementById('panel-' + x).style.display = x === t ? 'block' : 'none';
+    const btn = document.getElementById('tab-btn-' + x);
+    if (btn) btn.classList.toggle('active', x === t);
+  });
+  if (t === 'height') renderHeightChart();
+}
+
+function renderList() {
+  const list = document.getElementById('plant-list');
+  const empty = document.getElementById('empty-state');
+  const count = document.getElementById('plant-count');
+  list.innerHTML = '';
+  count.textContent = plants.length + ' plant' + (plants.length !== 1 ? 's' : '');
+  if (!plants.length) { empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  plants.forEach((p, i) => {
+    const lastW = p.watering && p.watering.length ? p.watering[p.watering.length-1] : null;
+    const dAgo = lastW ? Math.floor((Date.now() - new Date(lastW).getTime()) / 86400000) : null;
+    const wBadge = dAgo === null ? '<span class="badge">Not watered yet</span>'
+      : dAgo === 0 ? '<span class="badge green">💧 Watered today</span>'
+      : '<span class="badge">💧 ' + dAgo + 'd ago</span>';
+    const latestH = p.heights && p.heights.length ? p.heights[p.heights.length-1].val : null;
+    const hBadge = latestH !== null ? '<span class="badge">📏 ' + latestH + 'cm</span>' : '';
+    const pc = p.photos ? p.photos.length : 0;
+    const pBadge = pc ? '<span class="badge">📷 ' + pc + '</span>' : '';
+    const div = document.createElement('div');
+    div.className = 'plant-item';
+    div.innerHTML = '<div style="min-width:0;flex:1;"><div class="name">' + esc(p.name) + '</div><div class="badges">' + wBadge + hBadge + pBadge + '</div></div><span style="color:var(--text3);font-size:20px;">›</span>';
+    div.onclick = () => { currentId = i; showView('detail'); };
+    list.appendChild(div);
+  });
+}
+
+function renderDetail() {
+  const p = plants[currentId];
+  document.getElementById('d-title').textContent = p.name;
+  document.getElementById('d-date').textContent = p.datePlanted || '—';
+  document.getElementById('d-prop').textContent = p.propagation || '—';
+  const today = new Date().toISOString().slice(0, 10);
+  document.getElementById('h-date').value = today;
+  document.getElementById('p-date').value = today;
+  renderWatering(); renderHeightLog(); renderNotes(); renderPhotos(); renderHarvests();
+  showTab(activeTab);
+}
+
+function renderWatering() {
+  const el = document.getElementById('watering-log');
+  const p = plants[currentId];
+  if (!p.watering || !p.watering.length) { el.innerHTML = '<p style="color:var(--text2);font-size:14px;">No watering logged yet.</p>'; return; }
+  el.innerHTML = [...p.watering].reverse().map(d => '<div class="log-entry"><div class="entry-body">💧 ' + fmtDT(d) + '</div></div>').join('');
+}
+
+function renderHeightLog() {
+  const el = document.getElementById('height-log');
+  const p = plants[currentId];
+  if (!p.heights || !p.heights.length) { el.innerHTML = '<p style="color:var(--text2);font-size:14px;">No measurements yet.</p>'; return; }
+  el.innerHTML = [...p.heights].sort((a,b) => b.date.localeCompare(a.date)).map(h => '<div class="log-entry" style="display:flex;justify-content:space-between;"><span>📏 ' + fmtD(h.date) + '</span><strong>' + h.val + ' cm</strong></div>').join('');
+}
+
+function renderHeightChart() {
+  const p = plants[currentId];
+  const wrap = document.getElementById('chart-wrap');
+  if (!p.heights || p.heights.length < 2) { wrap.style.display = 'none'; return; }
+  wrap.style.display = 'block';
+  const sorted = [...p.heights].sort((a,b) => a.date.localeCompare(b.date));
+  if (chartInst) chartInst.destroy();
+  chartInst = new Chart(document.getElementById('height-chart').getContext('2d'), {
+    type: 'line',
+    data: { labels: sorted.map(h => fmtD(h.date)), datasets: [{ data: sorted.map(h => h.val), borderColor: '#1D9E75', backgroundColor: 'rgba(29,158,117,0.1)', tension: 0.3, pointRadius: 4, pointBackgroundColor: '#1D9E75', fill: true }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: false, title: { display: true, text: 'cm' } }, x: { ticks: { maxRotation: 30, font: { size: 11 } } } }, responsive: true, maintainAspectRatio: false }
+  });
+}
+
+function renderNotes() {
+  const el = document.getElementById('notes-log');
+  const p = plants[currentId];
+  if (!p.notes || !p.notes.length) { el.innerHTML = '<p style="color:var(--text2);font-size:14px;">No notes yet.</p>'; return; }
+  el.innerHTML = [...p.notes].reverse().map(n => '<div class="log-entry"><div class="entry-date">' + fmtDT(n.date) + '</div><div class="entry-body">' + esc(n.text) + '</div></div>').join('');
+}
+
+function renderPhotos() {
+  const p = plants[currentId];
+  const grid = document.getElementById('photos-grid');
+  const empty = document.getElementById('photos-empty');
+  if (!p.photos || !p.photos.length) { grid.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  grid.innerHTML = [...p.photos].sort((a,b) => b.date.localeCompare(a.date)).map(ph =>
+    '<div class="photo-tile"><img src="' + ph.data + '" alt="' + esc(ph.caption || 'Plant photo') + '"><div class="photo-meta"><div class="photo-date">' + fmtD(ph.date) + '</div>' + (ph.caption ? '<div class="photo-caption">' + esc(ph.caption) + '</div>' : '') + '</div></div>'
+  ).join('');
+}
+
+function renderHarvests() {
+  const el = document.getElementById('harvest-log');
+  const p = plants[currentId];
+  if (!p.harvests || !p.harvests.length) { el.innerHTML = '<p style="color:var(--text2);font-size:14px;">No harvests yet.</p>'; return; }
+  el.innerHTML = [...p.harvests].reverse().map(h => '<div class="log-entry"><div class="entry-date">' + fmtDT(h.date) + '</div><div class="entry-body">🧺 ' + esc(h.text) + '</div></div>').join('');
+}
+
+async function addPlant() {
+  const name = document.getElementById('f-name').value.trim();
+  if (!name) { alert('Please enter a plant name.'); return; }
+  const notes = document.getElementById('f-notes').value.trim();
+  const plant = { name, propagation: document.getElementById('f-prop').value, datePlanted: document.getElementById('f-date').value, watering: [], heights: [], notes: notes ? [{ date: new Date().toISOString(), text: notes }] : [], photos: [], harvests: [] };
+  plants.unshift(plant);
+  await savePlant(plants[0]);
+  ['f-name','f-notes'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('f-date').value = '';
+  showView('list');
+  toast('Plant added ✓');
+}
+
+async function deletePlant() {
+  if (!confirm('Delete ' + plants[currentId].name + '? This cannot be undone.')) return;
+  const plant = plants[currentId];
+  plants.splice(currentId, 1);
+  if (plant._id) await removePlant(plant._id);
+  showView('list');
+  toast('Plant deleted');
+}
+
+async function logWatering() {
+  plants[currentId].watering.push(new Date().toISOString());
+  await savePlant(plants[currentId]);
+  renderWatering(); renderList();
+  toast('Watering logged 💧');
+}
+
+async function addHeight() {
+  const val = parseFloat(document.getElementById('h-val').value);
+  const date = document.getElementById('h-date').value;
+  if (!val || val <= 0) { alert('Please enter a height.'); return; }
+  if (!date) { alert('Please pick a date.'); return; }
+  if (!plants[currentId].heights) plants[currentId].heights = [];
+  plants[currentId].heights.push({ date, val });
+  plants[currentId].heights.sort((a,b) => a.date.localeCompare(b.date));
+  document.getElementById('h-val').value = '';
+  await savePlant(plants[currentId]);
+  renderHeightLog(); renderHeightChart();
+  toast('Height saved 📏');
+}
+
+async function addNote() {
+  const t = document.getElementById('new-note').value.trim();
+  if (!t) return;
+  if (!plants[currentId].notes) plants[currentId].notes = [];
+  plants[currentId].notes.push({ date: new Date().toISOString(), text: t });
+  document.getElementById('new-note').value = '';
+  await savePlant(plants[currentId]);
+  renderNotes();
+  toast('Note saved 📝');
+}
+
+function handlePhoto(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    pendingPhoto = ev.target.result;
+    document.getElementById('photo-preview').src = pendingPhoto;
+    document.getElementById('preview-wrap').style.display = 'block';
+    document.getElementById('save-photo-btn').style.display = 'flex';
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearPhoto() {
+  pendingPhoto = null;
+  document.getElementById('preview-wrap').style.display = 'none';
+  document.getElementById('save-photo-btn').style.display = 'none';
+  document.getElementById('photo-input').value = '';
+}
+
+async function savePhoto() {
+  if (!pendingPhoto) { alert('Please choose a photo first.'); return; }
+  const date = document.getElementById('p-date').value || new Date().toISOString().slice(0, 10);
+  const caption = document.getElementById('p-caption').value.trim();
+  if (!plants[currentId].photos) plants[currentId].photos = [];
+  plants[currentId].photos.push({ date, caption, data: pendingPhoto });
+  await savePlant(plants[currentId]);
+  clearPhoto();
+  document.getElementById('p-caption').value = '';
+  renderPhotos(); renderList();
+  toast('Photo saved 📷');
+}
+
+async function addHarvest() {
+  const t = document.getElementById('harvest-note').value.trim();
+  if (!t) return;
+  if (!plants[currentId].harvests) plants[currentId].harvests = [];
+  plants[currentId].harvests.push({ date: new Date().toISOString(), text: t });
+  document.getElementById('harvest-note').value = '';
+  await savePlant(plants[currentId]);
+  renderHarvests();
+  toast('Harvest logged 🧺');
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+function fmtDT(iso) { return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
+function fmtD(d) { return new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); }
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+init();
+</script>
+
+
+</body></html>
